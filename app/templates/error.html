@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Oops — RiceVision BD{% endblock %}
+
+{% block content %}
+<section class="panel error-page">
+  <p class="eyebrow">Something went off-grain</p>
+  <h1>We couldn't finish that request.</h1>
+  <p class="hero-lead">{{ message }}</p>
+  <a class="btn btn-primary" href="/">Back to Identify</a>
+</section>
+{% endblock %}

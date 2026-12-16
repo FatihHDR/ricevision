@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Model comparison — RiceVision BD{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div>
+    <p class="eyebrow">Evaluation · held-out test set</p>
+    <h1>Model comparison</h1>
+    <p class="hero-lead">
+      MobileNetV2 and ResNet50 were trained with transfer learning on the same stratified
+      split, evaluated on 2,850 untouched test images, and combined with softmax averaging.
+      Here is how they compare on accuracy, macro F1, size, speed and explanations.
+    </p>
+  </div>
+  <a class="btn btn-primary" href="/">Try the identifier</a>
+</section>
+
+{% if metric_rows %}
+<section class="panel">
+  <div class="section-head">
+    <h2>Test-set metrics</h2>
+    <span class="muted">15% stratified test split · 38 classes</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          {% for key, label in metric_columns %}
+          <th scope="col">{{ label }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in metric_rows %}
+        <tr>
+          {% for key, label in metric_columns %}
+          <td data-label="{{ label }}">{{ row[key] }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="panel">
+  <div class="section-head"><h2>Test-set metrics</h2></div>
+  <p class="muted">No metrics/logs yet — run notebooks 02, 03 and 04 to generate the models and <code>reports/metrics.csv</code>.</p>
+</section>
+{% endif %}
+
+{% if findings %}
+<section class="panel findings-panel">
+  <div class="section-head">
+    <h2>Key findings</h2>
+  </div>
+  {% if findings.headline %}
+  <p class="findings-headline">{{ findings.headline }}</p>
+  {% endif %}
+  {% if findings.bullets %}
+  <ul class="findings-list">
+    {% for bullet in findings.bullets %}
+    <li>{{ bullet }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if findings.hardest_classes %}
+  <div class="findings-block">
+    <h3>Hardest varieties on the test set</h3>
+    <div class="table-wrap">
+      <table class="data-table data-table-compact">
+        <thead><tr><th scope="col">Variety</th><th scope="col">MobileNetV2 F1</th><th scope="col">ResNet50 F1</th></tr></thead>
+        <tbody>
+          {% for item in findings.hardest_classes %}
+          <tr>
+            <td>{{ item["class"] }}</td>
+            <td>{{ item["mobilenetv2_f1"] }}</td>
+            <td>{{ item["resnet50_f1"] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if findings.top_confused %}
+  <div class="findings-cols">
+    {% for model_name, pairs in findings.top_confused.items() %}
+    <div>
+      <h3>Most confused pairs · {{ model_name }}</h3>
+      <div class="table-wrap">
+        <table class="data-table data-table-compact">
+          <thead><tr><th scope="col">True variety</th><th scope="col">Predicted as</th><th scope="col">Count</th></tr></thead>
+          <tbody>
+            {% for p in pairs %}
+            <tr>
+              <td>{{ p["true_class"] }}</td>
+              <td>{{ p["predicted_class"] }}</td>
+              <td>{{ p["count"] }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if experiment_rows %}
+<section class="panel">
+  <div class="section-head">
+    <h2>Tuning experiments</h2>
+    <span class="muted">Short runs on a stratified 25% training subset · tuned on validation accuracy</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          {% for key, label in experiment_columns %}
+          <th scope="col">{{ label }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in experiment_rows %}
+        <tr>
+          {% for key, label in experiment_columns %}
+          <td data-label="{{ label }}">{{ row[key] }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted table-note">Tuning experiments used a stratified 25% subset of the training split for compute efficiency; final models were retrained on the full training split with the selected settings.</p>
+</section>
+{% endif %}
+
+{% if figures %}
+<section class="panel">
+  <div class="section-head">
+    <h2>Charts and explanations</h2>
+    <span class="muted">Click any figure to open it full size</span>
+  </div>
+  <div class="figure-gallery">
+    {% for fig in figures %}
+    <figure class="figure-card {% if fig.filename.startswith('confusion') %}figure-wide{% endif %}">
+      <a href="{{ fig.url }}" target="_blank" rel="noopener noreferrer">
+        <img src="{{ fig.url }}" alt="{{ fig.title }}" loading="lazy">
+      </a>
+      <figcaption>
+        <strong>{{ fig.title }}</strong>
+        <span>{{ fig.description }}</span>
+      </figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="panel reproduce-panel">
+  <div class="section-head"><h2>Reproduce locally</h2></div>
+  <div class="code-steps">
+    <div>
+      <span class="step">1</span>
+      <div><strong>Download the dataset</strong><p>Download <code>Original.zip</code> from <a href="https://data.mendeley.com/datasets/2fgv99854n/1" target="_blank" rel="noopener noreferrer">Mendeley Data</a> and extract it to <code>data/Original/</code>.</p></div>
+    </div>
+    <div>
+      <span class="step">2</span>
+      <div><strong>Run the notebooks</strong><p><code>01_eda</code> → <code>02_train_mobilenetv2</code> → <code>03_train_resnet50</code> → <code>04_evaluation_gradcam</code>. Each writes models to <code>models/</code> and figures to <code>reports/figures/</code>.</p></div>
+    </div>
+    <div>
+      <span class="step">3</span>
+      <div><strong>Start the app</strong><p><code>pip install -r requirements.txt</code> then <code>python app/app.py</code> and open <code>http://localhost:5000</code> (or deploy the included Dockerfile on Hugging Face Spaces).</p></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

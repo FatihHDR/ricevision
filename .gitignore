@@ -1,0 +1,24 @@
+# Dataset (Mendeley Data, 1.6 GB zip + extracted images + tf.data cache)
+data/
+reports/split_manifest.csv
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Secrets / environment
+.env
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+PRD - RiceVision BD.md
+.commandcode/

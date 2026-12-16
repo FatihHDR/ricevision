@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}RiceVision BD — Identify a rice variety{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">Deep Learning · Image Classification · Bangladesh</p>
+    <h1>Name that rice grain.</h1>
+    <p class="hero-lead">
+      Upload a grain photo and RiceVision BD predicts its variety across 38 Bangladeshi rice classes.
+      Compare MobileNetV2, ResNet50 and an ensemble side by side, with a Grad-CAM heatmap showing
+      which parts of the image guided the model.
+    </p>
+  </div>
+  <dl class="hero-stats" aria-label="Project facts">
+    <div><dt>Varieties</dt><dd>38</dd></div>
+    <div><dt>Original images</dt><dd>19,000</dd></div>
+    <div><dt>Models</dt><dd>2 + ensemble</dd></div>
+  </dl>
+</section>
+
+<section class="workspace" aria-label="Identify a rice variety">
+  <div class="panel input-panel">
+    <div class="panel-head">
+      <h2><span class="step">1</span> Choose a photo</h2>
+    </div>
+
+    <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload a rice image, or drag and drop a JPG or PNG file here">
+      <img id="preview-image" class="preview-image" alt="Selected rice photo preview" hidden>
+      <div id="dropzone-placeholder" class="dropzone-placeholder">
+        <span class="dropzone-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="42" height="42" role="presentation">
+            <path d="M24 30V12m0 0-7 7m7-7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M9 31v3a5 5 0 0 0 5 5h20a5 5 0 0 0 5-5v-3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <p class="dropzone-title">Drop a grain photo here</p>
+        <p class="dropzone-hint">or click to browse · JPG or PNG, up to 8 MB</p>
+      </div>
+    </div>
+    <input type="file" id="file-input" accept="image/jpeg,image/png" hidden>
+    <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+
+    <div class="input-actions">
+      <button type="button" id="choose-btn" class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h2l1.2-1.6A1 1 0 0 1 10 3h4a1 1 0 0 1 .8.4L16 5h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zm8 9a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" fill="currentColor"/></svg>
+        Choose image
+      </button>
+      <button type="button" id="camera-btn" class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4l1.5-2h3L15 4h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3zm3 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" fill="currentColor"/></svg>
+        Take photo
+      </button>
+    </div>
+
+    {% if samples %}
+    <div class="samples-section">
+      <div class="section-head">
+        <h3>Or try a sample</h3>
+        <span class="muted">From the test set</span>
+      </div>
+      <div class="samples-grid" id="samples-grid">
+        {% for sample in samples %}
+        <button type="button" class="sample-card" data-sample-id="{{ sample.id }}" data-sample-url="{{ sample.url }}" data-class-name="{{ sample.class_name }}" aria-label="Use sample {{ sample.class_name or loop.index }}">
+          <img src="{{ sample.url }}" alt="{{ sample.class_name or 'Rice sample' }}" loading="lazy">
+          <span>{{ sample.class_name or 'Sample ' ~ loop.index }}</span>
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="panel-head model-head">
+      <h2><span class="step">2</span> Pick a model</h2>
+    </div>
+    <fieldset class="model-picker">
+      <legend class="sr-only">Prediction model</legend>
+      {% for model in models %}
+      <label class="model-option">
+        <input type="radio" name="model" value="{{ model.id }}" {% if loop.first %}checked{% endif %}>
+        <span class="model-option-body">
+          <span class="model-option-name">{{ model.label }}</span>
+          <span class="model-option-note">
+            {% if model.id == 'mobilenetv2' %}Lightweight · fast on CPU
+            {% elif model.id == 'resnet50' %}Higher capacity · heavier
+            {% else %}Average of both predictions{% endif %}
+          </span>
+        </span>
+      </label>
+      {% endfor %}
+    </fieldset>
+
+    <button type="button" id="analyze-btn" class="btn btn-primary btn-analyze" disabled>
+      <span class="spinner" id="analyze-spinner" hidden aria-hidden="true"></span>
+      <span id="analyze-label">Identify variety</span>
+    </button>
+    <p class="privacy-note">Photos are used for prediction only and are not stored.</p>
+  </div>
+
+  <div class="panel result-panel" aria-live="polite">
+    <div id="empty-state" class="empty-state">
+      <span class="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="58" height="58" role="presentation">
+          <path d="M32 8c7.5 9.3 10.6 19 10.6 28.5 0 9.5-4.1 15.8-10.6 18-6.5-2.2-10.6-8.5-10.6-18C21.4 27 24.5 17.3 32 8z" fill="none" stroke="currentColor" stroke-width="2.6"/>
+          <path d="M32 14v37M22 33c3-1.8 7-1.8 10 0M32 25c3-1.8 7-1.8 10 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <h2>Your result will appear here</h2>
+      <p>Choose a photo or sample, pick a model, and RiceVision BD will show the top-5 probabilities, a Grad-CAM explanation and a side-by-side comparison of both models.</p>
+    </div>
+
+    <div id="loading-state" class="loading-state" hidden>
+      <span class="spinner spinner-large" aria-hidden="true"></span>
+      <p>Inspecting grain features…</p>
+    </div>
+
+    <div id="error-banner" class="alert alert-error" role="alert" hidden>
+      <span id="error-text"></span>
+    </div>
+
+    <div id="result-content" hidden>
+      <div class="top1-block">
+        <div>
+          <p class="result-kicker">Predicted variety</p>
+          <p class="predicted-name" id="predicted-name">—</p>
+        </div>
+        <div class="top1-meta">
+          <span class="confidence-pill" id="predicted-confidence">—</span>
+          <span class="model-tag" id="result-model-label">—</span>
+        </div>
+      </div>
+
+      <div id="low-confidence-warning" class="alert alert-warning" role="status" hidden>
+        <strong>Low confidence.</strong> The top prediction is below the 60% threshold. Try a sharper, well-lit photo of a single grain.
+      </div>
+
+      <div class="info-card" id="variety-info-card">
+        <span class="info-card-label">Dataset variety</span>
+        <span class="info-card-value" id="variety-name-card">—</span>
+      </div>
+
+      <section class="result-section" aria-labelledby="top5-heading">
+        <div class="section-head">
+          <h3 id="top5-heading">Top 5 probabilities</h3>
+          <span class="muted" id="top5-model-note"></span>
+        </div>
+        <div id="top5-chart" class="top5-chart" role="list" aria-label="Top five predicted varieties and probabilities"></div>
+      </section>
+
+      <section class="result-section" aria-labelledby="gradcam-heading">
+        <div class="section-head">
+          <h3 id="gradcam-heading">Grad-CAM explanation</h3>
+          <div class="segmented segmented-sm" id="view-toggle" role="group" aria-label="Image view">
+            <button type="button" data-view="overlay" class="active">Grad-CAM</button>
+            <button type="button" data-view="original">Original</button>
+          </div>
+        </div>
+        <div class="segmented segmented-sm gradcam-model-toggle" id="gradcam-model-toggle" role="group" aria-label="Grad-CAM model" hidden>
+          <button type="button" data-model="mobilenetv2" class="active">MobileNetV2</button>
+          <button type="button" data-model="resnet50">ResNet50</button>
+        </div>
+        <div class="gradcam-frame">
+          <img id="result-image" alt="Analyzed rice image with Grad-CAM overlay">
+        </div>
+        <p class="muted gradcam-caption" id="gradcam-caption"></p>
+      </section>
+
+      <section class="result-section" aria-labelledby="side-heading">
+        <div class="section-head">
+          <h3 id="side-heading">Models side by side</h3>
+          <span class="muted">Click a card to switch model</span>
+        </div>
+        <div id="model-cards" class="model-cards"></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<section class="compare-cta">
+  <div>
+    <h2>Want the numbers behind the predictions?</h2>
+    <p>Explore accuracy, macro F1, confusion matrices, per-class scores and Grad-CAM examples on the model comparison page.</p>
+  </div>
+  <a class="btn btn-secondary" href="/compare">View model comparison</a>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script id="rv-config" type="application/json">{{ client_config | tojson }}</script>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% endblock %}
