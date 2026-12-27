@@ -225,6 +225,37 @@ def api_samples():
     return jsonify(ok=True, samples=get_sample_files())
 
 
+@app.route("/api/compare")
+def api_compare():
+    return jsonify(
+        ok=True,
+        metric_columns=[
+            {"key": key, "label": label} for key, label in METRIC_TABLE_COLUMNS
+        ],
+        metrics=load_metrics_rows(),
+        experiment_columns=[
+            {"key": key, "label": label} for key, label in EXPERIMENT_TABLE_COLUMNS
+        ],
+        experiments=load_experiment_rows(),
+        figures=load_figures(),
+        findings=load_findings(),
+    )
+
+
+@app.after_request
+def add_cors_headers(response):
+    if request.path.startswith("/api/"):
+        response.headers["Access-Control-Allow-Origin"] = os.environ.get(
+            "RICEVISION_CORS_ORIGIN", "*"
+        )
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        response.headers["Access-Control-Max-Age"] = "600"
+        if os.environ.get("RICEVISION_CORS_ORIGIN"):
+            response.headers.add("Vary", "Origin")
+    return response
+
+
 @app.route("/api/health")
 def api_health():
     return jsonify(

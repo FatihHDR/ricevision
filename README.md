@@ -190,6 +190,10 @@ Two supported ways to get a Colab T4 machine:
 - **Browser Colab:** open the notebook, **Runtime → Change runtime type → T4 GPU**. Use the HF dataset config above, or put `Original.zip` at `MyDrive/ricevision/Original.zip` and set `"use_google_drive": true`.
 - **VS Code Google Colab extension:** install the Google **Colab** extension in VS Code, open the notebook, and select the **Colab** kernel/runtime (choose a T4 GPU runtime). Because the remote kernel cannot read local files, push this repo to GitHub first and set `REPO_URL` in the first cell of the first notebook you run — it clones to `/content/ricevision`; later notebooks reuse that clone. Dataset and artifact persistence come from the Hugging Face repos in `notebook_config.json`.
 
+### Deployment note (2026 free-tier update)
+
+Hugging Face now requires a PRO subscription to create new Docker/Gradio Spaces on the free `cpu-basic` tier (Static Spaces remain free). The Flask backend and the React frontend can still be hosted for free separately: deploy the Flask API on any free Python/Docker host (for example Render's free web service) and the `glassy-dashboard` React frontend as a static site (Render static site, Cloudflare Pages, Netlify, or a Hugging Face **Static** Space) with `VITE_API_BASE` pointing to the deployed API. The app exposes CORS headers on `/api/*` (configurable via `RICEVISION_CORS_ORIGIN`) and provides a JSON `/api/compare` endpoint for the custom frontend.
+
 > **Important:** do **not** run `pip install -r requirements.txt` inside Colab — it pins `tensorflow-cpu`, which would replace Colab's GPU-enabled TensorFlow. Colab already includes TensorFlow, pandas, scikit-learn, matplotlib and seaborn, which is everything the training notebooks need.
 
 Run the notebooks in order:
