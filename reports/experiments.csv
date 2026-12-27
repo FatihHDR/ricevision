@@ -1,0 +1,17 @@
+model,experiment,value,val_accuracy,train_fraction,epochs,notes
+mobilenetv2,learning_rate,0.0003,0.1807,0.25,2,head training only
+mobilenetv2,learning_rate,0.001,0.353,0.25,2,head training only
+mobilenetv2,learning_rate,0.003,0.4225,0.25,2,head training only
+mobilenetv2,dropout,0.2,0.3295,0.25,2,head training only
+mobilenetv2,dropout,0.3,0.3098,0.25,2,head training only
+mobilenetv2,dropout,0.4,0.3154,0.25,2,head training only
+mobilenetv2,unfrozen_layers,10.0,0.3761,0.25,4,head 2 epochs + fine-tune last 10 layers 2 epochs
+mobilenetv2,unfrozen_layers,30.0,0.4151,0.25,4,head 2 epochs + fine-tune last 30 layers 2 epochs
+resnet50,learning_rate,3e-04,0.2442,0.25,2,head training only
+resnet50,learning_rate,1e-03,0.3523,0.25,2,head training only
+resnet50,learning_rate,3e-03,0.407,0.25,2,head training only
+resnet50,dropout,0.2,0.3702,0.25,2,head training only
+resnet50,dropout,0.3,0.36,0.25,2,head training only
+resnet50,dropout,0.4,0.3768,0.25,2,head training only
+resnet50,unfrozen_layers,10,0.4523,0.25,4,head 2 epochs + fine-tune last 10 layers 2 epochs
+resnet50,unfrozen_layers,30,0.4618,0.25,4,head 2 epochs + fine-tune last 30 layers 2 epochs

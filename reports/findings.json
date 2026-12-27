@@ -1,0 +1,144 @@
+{
+  "headline": "MobileNetV2 leads on accuracy (51.21%); the ensemble reaches 53.77%.",
+  "bullets": [
+    "Test accuracy on 2,851 images: MobileNetV2 51.21% vs ResNet50 49.77% (macro F1 47.66% vs 45.01%).",
+    "Softmax-averaged ensemble: 53.77% accuracy, 49.43% macro F1.",
+    "MobileNetV2 is 21.3 MB and 157 ms/image on CPU; ResNet50 is 159.6 MB and 235 ms/image.",
+    "Higher-capacity ResNet50 trained in 35m 00s vs MobileNetV2 in 25m 18s.",
+    "Hardest variety by mean F1: BD49 (MobileNetV2 0.07, ResNet50 0.00).",
+    "Most confused pair for MobileNetV2: Binadhan16 \u2192 Binadhan26 (48 test images)."
+  ],
+  "hardest_classes": [
+    {
+      "class": "BD49",
+      "mobilenetv2_f1": "0.07",
+      "resnet50_f1": "0.00"
+    },
+    {
+      "class": "Binadhan21",
+      "mobilenetv2_f1": "0.05",
+      "resnet50_f1": "0.03"
+    },
+    {
+      "class": "BD51",
+      "mobilenetv2_f1": "0.08",
+      "resnet50_f1": "0.00"
+    },
+    {
+      "class": "Binadhan16",
+      "mobilenetv2_f1": "0.14",
+      "resnet50_f1": "0.00"
+    },
+    {
+      "class": "BD70",
+      "mobilenetv2_f1": "0.19",
+      "resnet50_f1": "0.00"
+    }
+  ],
+  "top_confused": {
+    "MobileNetV2": [
+      {
+        "true_class": "Binadhan16",
+        "predicted_class": "Binadhan26",
+        "count": 48
+      },
+      {
+        "true_class": "Binadhan10",
+        "predicted_class": "Binadhan8",
+        "count": 48
+      },
+      {
+        "true_class": "BD57",
+        "predicted_class": "BD87",
+        "count": 43
+      },
+      {
+        "true_class": "Binadhan21",
+        "predicted_class": "Binadhan26",
+        "count": 42
+      },
+      {
+        "true_class": "Binadhan14",
+        "predicted_class": "Binadhan26",
+        "count": 36
+      },
+      {
+        "true_class": "BD91",
+        "predicted_class": "BR22",
+        "count": 33
+      },
+      {
+        "true_class": "BD51",
+        "predicted_class": "BR22",
+        "count": 31
+      },
+      {
+        "true_class": "Binadhan11",
+        "predicted_class": "Binadhan26",
+        "count": 30
+      },
+      {
+        "true_class": "BD70",
+        "predicted_class": "BRRI102",
+        "count": 29
+      },
+      {
+        "true_class": "BD72",
+        "predicted_class": "BR23",
+        "count": 28
+      }
+    ],
+    "ResNet50": [
+      {
+        "true_class": "Binadhan16",
+        "predicted_class": "Binadhan26",
+        "count": 59
+      },
+      {
+        "true_class": "Binadhan14",
+        "predicted_class": "Binadhan26",
+        "count": 57
+      },
+      {
+        "true_class": "Binadhan21",
+        "predicted_class": "Binadhan26",
+        "count": 51
+      },
+      {
+        "true_class": "Binadhan11",
+        "predicted_class": "Binadhan26",
+        "count": 50
+      },
+      {
+        "true_class": "BD30",
+        "predicted_class": "BD85",
+        "count": 36
+      },
+      {
+        "true_class": "Binadhan10",
+        "predicted_class": "Binadhan8",
+        "count": 34
+      },
+      {
+        "true_class": "BD75",
+        "predicted_class": "BD85",
+        "count": 33
+      },
+      {
+        "true_class": "Binadhan7",
+        "predicted_class": "Binadhan26",
+        "count": 31
+      },
+      {
+        "true_class": "BD70",
+        "predicted_class": "BD85",
+        "count": 31
+      },
+      {
+        "true_class": "BD49",
+        "predicted_class": "BD85",
+        "count": 28
+      }
+    ]
+  }
+}
