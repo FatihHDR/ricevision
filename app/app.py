@@ -49,6 +49,28 @@ if os.environ.get("RICEVISION_SKIP_PRELOAD", "0") != "1":
 
 MODEL_DISPLAY = {"mobilenetv2": "MobileNetV2", "resnet50": "ResNet50", "ensemble": "Ensemble"}
 
+
+def api_only_enabled() -> bool:
+    return os.environ.get("RICEVISION_API_ONLY", "0").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+API_INFO = {
+    "service": "RiceVision BD API",
+    "endpoints": {
+        "health": "GET /api/health",
+        "samples": "GET /api/samples",
+        "predict": "POST /api/predict (multipart: model, image|sample)",
+        "compare": "GET /api/compare",
+        "sample_files": "GET /samples/<filename>",
+        "figures": "GET /figures/<filename>",
+    },
+}
+
 METRIC_TABLE_COLUMNS = [
     ("model", "Model"),
     ("accuracy", "Test accuracy"),
@@ -190,6 +212,8 @@ def load_findings() -> dict:
 
 @app.route("/")
 def index():
+    if api_only_enabled():
+        return jsonify(ok=True, **API_INFO)
     model_choices = [
         {"id": m, "label": MODEL_LABELS[m]} for m in (*MODEL_NAMES, "ensemble")
     ]
@@ -208,6 +232,15 @@ def index():
 
 @app.route("/compare")
 def compare():
+    if api_only_enabled():
+        return (
+            jsonify(
+                ok=False,
+                error="This server is API-only. Open the RiceVision frontend app instead.",
+                endpoints=API_INFO["endpoints"],
+            ),
+            404,
+        )
     return render_template(
         "compare.html",
         metric_columns=METRIC_TABLE_COLUMNS,
@@ -218,6 +251,11 @@ def compare():
         findings=load_findings(),
         active_page="compare",
     )
+
+
+@app.route("/api")
+def api_index():
+    return jsonify(ok=True, **API_INFO)
 
 
 @app.route("/api/samples")

@@ -23,8 +23,9 @@ COPY README.md ./
 
 EXPOSE 7860
 
-# One worker with preloading keeps the two models in memory once and fits
-# comfortably inside the free CPU Space (2 vCPU / 16 GB RAM).
+# One worker keeps the two models in memory once and fits comfortably in a
+# small VPS / free tier. Do NOT use Gunicorn --preload: TensorFlow model
+# objects must be created inside the worker process (forking after loading
+# them deadlocks the first inference).
 CMD ["gunicorn", "--chdir", "app", "--bind", "0.0.0.0:7860", \
-     "--workers", "1", "--threads", "4", "--timeout", "300", \
-     "--preload", "app:app"]
+     "--workers", "1", "--threads", "4", "--timeout", "300", "app:app"]

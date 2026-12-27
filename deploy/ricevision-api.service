@@ -1,0 +1,23 @@
+[Unit]
+Description=RiceVision BD Flask API (MobileNetV2 + ResNet50 + Grad-CAM)
+After=network.target
+
+[Service]
+Type=simple
+User=YOUR_USER
+Group=YOUR_USER
+WorkingDirectory=/opt/ricevision
+Environment=TF_CPP_MIN_LOG_LEVEL=2
+Environment=PYTHONUNBUFFERED=1
+Environment=PORT=5000
+Environment=RICEVISION_HUB_REPO=HaydenHDR/ricevision-bd-models
+Environment=RICEVISION_CORS_ORIGIN=*
+Environment=RICEVISION_API_ONLY=1
+ExecStart=/opt/ricevision/.venv/bin/gunicorn --chdir app --bind 127.0.0.1:5000 --workers 1 --threads 4 --timeout 300 app:app
+Restart=always
+RestartSec=5
+# Optional: uncomment if you want systemd to restart the API if it exceeds memory
+# MemoryMax=3G
+
+[Install]
+WantedBy=multi-user.target
