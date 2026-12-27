@@ -219,6 +219,10 @@ After notebook 04 finishes, pull the synced models/reports into your local clone
 
    (Or copy them from Google Drive / the Colab project if you used Drive.) `models/mobilenetv2.keras` (~14 MB) can be committed directly; `models/resnet50.keras` is gitignored because it exceeds GitHub's 100 MB file limit — it stays on Hugging Face Hub and is downloaded by the deployed Space. `reports/` contains the figures, metrics and findings the comparison page and README need.
 
+### Troubleshooting
+
+- **`ModuleNotFoundError: No module named 'notebook_setup'`** — the `notebooks/` folder is missing from the GitHub clone used by the Colab runtime. Commit and push `notebooks/` (including `notebook_setup.py` and `notebook_config.json`), then re-run the first cell: it tries `git -C /content/ricevision pull --ff-only` automatically, or delete `/content/ricevision` so the notebook re-clones your latest repo.
+
 Notebooks can also be executed locally after `pip install -r requirements.txt` and dataset extraction, e.g.:
 
 ```bash
