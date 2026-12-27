@@ -1,0 +1,6 @@
+{
+  "repo_url": "https://github.com/FatihHDR/ricevision.git",
+  "hf_dataset_repo": "HaydenHDR/ricevision-bd-dataset",
+  "hf_models_repo": "HaydenHDR/ricevision-bd-models",
+  "use_google_drive": false
+}

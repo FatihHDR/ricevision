@@ -14,7 +14,7 @@ DATA_DIR = Path(os.environ.get("RICEVISION_DATA_DIR", str(ROOT / "data")))
 ORIGINAL_DIR = DATA_DIR / "Original"
 CACHE_DIR = DATA_DIR / "cache"
 MODELS_DIR = Path(os.environ.get("RICEVISION_MODELS_DIR", str(ROOT / "models")))
-REPORTS_DIR = ROOT / "reports"
+REPORTS_DIR = Path(os.environ.get("RICEVISION_REPORTS_DIR", str(ROOT / "reports")))
 FIGURES_DIR = REPORTS_DIR / "figures"
 SAMPLES_DIR = ROOT / "app" / "samples"
 
@@ -36,6 +36,8 @@ def get_class_names() -> list[str]:
     """Return the 38 class names in label-index order."""
     if CLASS_NAMES_FILE.exists():
         return json.loads(CLASS_NAMES_FILE.read_text())
+    if not ORIGINAL_DIR.exists():
+        return []
     return sorted(p.name for p in ORIGINAL_DIR.iterdir() if p.is_dir())
 
 

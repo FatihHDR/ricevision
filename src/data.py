@@ -67,11 +67,15 @@ def find_original_dir(start: Path | None = None) -> Path:
 def load_dataset_df(original_dir: Path | None = None) -> tuple[pd.DataFrame, list[str]]:
     """Scan the original image set into a DataFrame with class names + labels."""
     original_dir = Path(original_dir) if original_dir is not None else find_original_dir()
-    class_names = sorted(
-        p.name
-        for p in original_dir.iterdir()
-        if p.is_dir() and not p.name.startswith(".")
-    )
+    class_names = []
+    for path in sorted(original_dir.iterdir()):
+        if not path.is_dir() or path.name.startswith(".") or path.name.lower() == "cache":
+            continue
+        if any(
+            img.is_file() and img.suffix.lower() in IMAGE_EXTS
+            for img in path.iterdir()
+        ):
+            class_names.append(path.name)
     rows = []
     for class_name in class_names:
         class_dir = original_dir / class_name
@@ -148,7 +152,9 @@ def make_dataset(
 
     def decode_and_resize(path, label):
         raw = tf.io.read_file(path)
-        image = tf.io.decode_jpeg(raw, channels=3)
+        # Some files use a .jpg extension but are actually PNG (RGBA), so
+        # decode by content rather than extension.
+        image = tf.io.decode_image(raw, channels=3, expand_animations=False)
         image = tf.image.resize(
             image, [image_size, image_size], method=tf.image.ResizeMethod.BILINEAR
         )

@@ -43,7 +43,7 @@ class GradCAM:
         pooled_gradients = tf.reduce_mean(gradients, axis=(0, 1, 2))
         heatmap = tf.reduce_sum(conv_outputs[0] * pooled_gradients, axis=-1)
         heatmap = tf.nn.relu(heatmap)
-        heatmap = heatmap / (tf.reduce_max(heatmap) + 1e-10)
+        heatmap = tf.math.divide_no_nan(heatmap, tf.reduce_max(heatmap))
         return heatmap.numpy().astype(np.float32), probabilities.numpy()[0]
 
 

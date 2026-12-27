@@ -1,0 +1,19 @@
+{
+  "total_images": 19000,
+  "num_classes": 38,
+  "min_images_per_class": 500,
+  "max_images_per_class": 500,
+  "formats": {
+    "JPEG": 11500,
+    "PNG": 7500
+  },
+  "modes": {
+    "RGB": 11500,
+    "RGBA": 7500
+  },
+  "sizes": {
+    "640x480": 19000
+  },
+  "jpg_extension_but_other_format": 7500,
+  "unreadable_files": 0
+}

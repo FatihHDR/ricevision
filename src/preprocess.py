@@ -5,10 +5,25 @@ training and inference see exactly the same input pipeline.
 """
 from __future__ import annotations
 
+import numpy as np
 import tensorflow as tf
 from tensorflow import keras
 
-from .config import SEED
+from .config import IMAGE_SIZE, SEED
+
+
+def preprocess_pil_image(
+    image, model_name: str, image_size: int = IMAGE_SIZE
+) -> tf.Tensor:
+    """Match the training pipeline exactly: RGB uint8 -> bilinear resize -> preprocess."""
+    array = np.asarray(image.convert("RGB"), dtype=np.uint8)
+    tensor = tf.convert_to_tensor(array)
+    resized = tf.image.resize(
+        tensor, [image_size, image_size], method=tf.image.ResizeMethod.BILINEAR
+    )
+    resized = tf.cast(tf.cast(resized, tf.uint8), tf.float32)
+    preprocessed = preprocess_tensor(model_name, resized)
+    return tf.expand_dims(preprocessed, axis=0)
 
 
 def preprocess_tensor(model_name: str, images: tf.Tensor) -> tf.Tensor:

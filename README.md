@@ -164,7 +164,9 @@ Google Drive works in browser Colab, but the **VS Code Google Colab extension ru
    python scripts/upload_dataset_hf.py --repo-id <username>/ricevision-bd-dataset
    ```
 
-   The script creates the dataset repo, uploads `Original.zip` (~1.5 GB) plus a dataset card/citation. (You can also manually upload an extracted `Original/` folder; the notebook falls back to a snapshot download.)
+   The script creates the dataset repo, uploads `Original.zip` (~1.5 GB) plus a dataset card/citation. If you prefer not to zip (uploading the extracted images instead), the notebook also supports a snapshot download of either `Original/<38 classes>/*.jpg` or the 38 class folders directly at the repo root; zipping is still recommended because 19,000 small files download much more slowly than one archive.
+
+   The HF Dataset Viewer may show *“The dataset viewer is not available for this split”* for `Original.zip` — that is expected, because the viewer only previews supported data formats, not a zip archive. It does not affect the notebooks, which download the file directly. The dataset card sets `viewer: false`; to update just the card later run `python scripts/upload_dataset_hf.py --repo-id <username>/ricevision-bd-dataset --card-only`.
 3. Edit `notebooks/notebook_config.json` once and commit/push it:
 
    ```json
@@ -196,6 +198,8 @@ Run the notebooks in order:
    | `01_eda.ipynb` | Verify 38 classes / 19,000 images, balance, formats, stratified split, export app samples | `reports/eda_summary.json`, `reports/figures/*`, `app/samples/*`, `models/class_names.json` |
    | `02_train_mobilenetv2.ipynb` | Optional quick tuning trials + head training + fine-tuning | `models/mobilenetv2.keras`, `reports/history_mobilenetv2.json`, `reports/experiments.csv` |
    | `03_train_resnet50.ipynb` | Same recipe for ResNet50 | `models/resnet50.keras`, `reports/history_resnet50.json`, `reports/experiments.csv` |
+
+   **Both 02 and 03 are mandatory** — the exam requires two different models (MobileNetV2 and ResNet50). Notebook 04 and the deploy script expect both `models/mobilenetv2.keras` and `models/resnet50.keras`; `scripts/deploy_hf.py` refuses to deploy with only one model unless you explicitly pass `--allow-partial`.
    | `04_evaluation_gradcam.ipynb` | Test metrics, ensemble, confusion matrices, curves, Grad-CAM, README results block | `reports/metrics.csv`, `reports/findings.json`, `reports/figures/*`, updated README results |
 
    The first cell finds or clones the project, restores missing models/reports from `hf_models_repo` (and/or Drive), and downloads the dataset from `hf_dataset_repo` (or Drive/local). Checkpoints go to Drive when Google Drive is enabled, otherwise to local `checkpoints/`. At the end of every notebook, `persist_outputs(env)` syncs `models/` and `reports/` to the configured HF model repo and/or Drive. If the remote runtime has no Hugging Face token yet, authenticate once in a cell and re-run the last cell:
@@ -316,8 +320,8 @@ python scripts/deploy_hf.py \
   --space-repo <your-username>/ricevision-bd
 ```
 
-The script:
-1. uploads `models/*.keras` and `class_names.json` to the public model repo,
+The script verifies that both required models (MobileNetV2 + ResNet50) exist locally or on the Hub model repo before deploying. It:
+1. uploads `models/*.keras` (both models) and `class_names.json` to the public model repo,
 2. creates/updates a Docker Space with `app_port: 7860`,
 3. sets the Space variable `RICEVISION_HUB_REPO=<models-repo>`,
 4. uploads the Flask app, `src/`, `reports/`, `Dockerfile`, `requirements-app.txt` and README (with Space frontmatter).
