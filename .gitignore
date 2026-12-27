@@ -2,6 +2,10 @@
 data/
 reports/split_manifest.csv
 
+# Training checkpoints and large ResNet50 weights (host on Hugging Face Hub or use Git LFS)
+checkpoints/
+models/resnet50.keras
+
 # Python
 __pycache__/
 *.py[cod]

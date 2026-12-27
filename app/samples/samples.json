@@ -1,0 +1,34 @@
+[
+  {
+    "file": "sample_01.jpg",
+    "class_name": "BD30"
+  },
+  {
+    "file": "sample_02.jpg",
+    "class_name": "BD52"
+  },
+  {
+    "file": "sample_03.jpg",
+    "class_name": "BD76"
+  },
+  {
+    "file": "sample_04.jpg",
+    "class_name": "BD93"
+  },
+  {
+    "file": "sample_05.jpg",
+    "class_name": "BRRI67"
+  },
+  {
+    "file": "sample_06.jpg",
+    "class_name": "Binadhan14"
+  },
+  {
+    "file": "sample_07.jpg",
+    "class_name": "Binadhan23"
+  },
+  {
+    "file": "sample_08.jpg",
+    "class_name": "Binadhan8"
+  }
+]

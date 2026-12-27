@@ -30,7 +30,9 @@ from src.config import (  # noqa: E402
 )
 from src.gradcam import GradCAM, overlay_gradcam  # noqa: E402
 from src.models import count_params, load_model, model_path  # noqa: E402
-from src.preprocess import preprocess_tensor  # noqa: E402
+from src.preprocess import (  # noqa: E402
+    preprocess_pil_image as _src_preprocess_pil_image,
+)
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
@@ -78,14 +80,7 @@ def preprocess_pil_image(
     image: Image.Image, model_name: str, image_size: int = IMAGE_SIZE
 ) -> tf.Tensor:
     """Match the training pipeline exactly: RGB uint8 -> bilinear resize -> preprocess."""
-    array = np.asarray(image.convert("RGB"), dtype=np.uint8)
-    tensor = tf.convert_to_tensor(array)
-    resized = tf.image.resize(
-        tensor, [image_size, image_size], method=tf.image.ResizeMethod.BILINEAR
-    )
-    resized = tf.cast(tf.cast(resized, tf.uint8), tf.float32)
-    preprocessed = preprocess_tensor(model_name, resized)
-    return tf.expand_dims(preprocessed, axis=0)
+    return _src_preprocess_pil_image(image, model_name, image_size)
 
 
 def build_prediction_payload(probabilities: np.ndarray, class_names: list[str]) -> dict:
@@ -186,27 +181,40 @@ class ModelRegistry:
             probabilities: dict[str, np.ndarray] = {}
             preprocessed: dict[str, tf.Tensor] = {}
             for model_name in MODEL_NAMES:
-                model = self.get_model(model_name)
+                try:
+                    model = self.get_model(model_name)
+                except Exception:
+                    if model_name == selected_model:
+                        raise
+                    continue
                 batch = preprocess_pil_image(image, model_name)
                 preprocessed[model_name] = batch
                 probabilities[model_name] = model(batch, training=False).numpy()[0]
 
-            probabilities["ensemble"] = (
-                probabilities["mobilenetv2"] + probabilities["resnet50"]
-            ) / 2.0
+            if selected_model in MODEL_NAMES and selected_model not in probabilities:
+                raise FileNotFoundError(f"Model {selected_model} is unavailable")
+            if selected_model == "ensemble" and len(probabilities) < len(MODEL_NAMES):
+                raise FileNotFoundError(
+                    "Ensemble needs both MobileNetV2 and ResNet50 models"
+                )
+            if len(probabilities) == len(MODEL_NAMES):
+                probabilities["ensemble"] = (
+                    probabilities["mobilenetv2"] + probabilities["resnet50"]
+                ) / 2.0
 
             results = {}
             for key in (*MODEL_NAMES, "ensemble"):
+                if key not in probabilities:
+                    continue
                 payload = build_prediction_payload(probabilities[key], self.class_names)
                 payload["model"] = key
                 payload["label"] = MODEL_LABELS[key]
                 results[key] = payload
 
-            gradcam_models = (
-                list(MODEL_NAMES) if selected_model == "ensemble" else [selected_model]
-            )
             gradcams: dict[str, str] = {}
-            for model_name in gradcam_models:
+            for model_name in probabilities:
+                if model_name == "ensemble":
+                    continue
                 explainer = self.get_gradcam(model_name)
                 target_index = results[model_name]["top1"]["class_index"]
                 heatmap, _ = explainer.compute(

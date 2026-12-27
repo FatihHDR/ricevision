@@ -30,14 +30,18 @@ from src.config import (  # noqa: E402
     FIGURES_DIR,
     MODEL_LABELS,
     MODEL_NAMES,
+    MODELS_DIR,
     REPORTS_DIR,
     SAMPLES_DIR,
 )
+from src.hub import ensure_models_from_hub  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 app = Flask(__name__, template_folder=str(APP_DIR / "templates"), static_folder=str(APP_DIR / "static"))
 app.config["MAX_CONTENT_LENGTH"] = 9 * 1024 * 1024
 app.config["JSON_SORT_KEYS"] = False
+
+ensure_models_from_hub(MODELS_DIR)
 
 registry = ModelRegistry()
 if os.environ.get("RICEVISION_SKIP_PRELOAD", "0") != "1":
