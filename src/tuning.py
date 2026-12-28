@@ -56,7 +56,7 @@ def _trial(
     start = time.perf_counter()
     best_val = _fit_quick(model, train_ds, val_ds, head_epochs, head_lr)
     if unfreeze_layers is not None and ft_epochs > 0:
-        unfreeze_last_layers(model, unfreeze_layers)
+        unfreeze_last_layers(model, unfreeze_layers, train_bn=True)
         best_val = max(best_val, _fit_quick(model, train_ds, val_ds, ft_epochs, ft_lr))
     elapsed = time.perf_counter() - start
     trainable = int(sum(int(tf.size(w)) for w in model.trainable_weights))
@@ -76,10 +76,10 @@ def run_tuning(
     epochs: int = 2,
     ft_epochs: int = 2,
     seed: int = SEED,
-    learning_rates: tuple[float, ...] = (3e-4, 1e-3, 3e-3),
+    learning_rates: tuple[float, ...] = (1e-3, 3e-3, 1e-2),
     dropouts: tuple[float, ...] = (0.2, 0.3, 0.4),
-    unfreeze_options: tuple[int, ...] = (10, 30),
-    base_lr: float = 1e-3,
+    unfreeze_options: tuple[int, ...] = (30, 2000),
+    base_lr: float = 3e-3,
     base_dropout: float = 0.3,
 ) -> pd.DataFrame:
     """Run learning-rate, dropout and unfrozen-layer trials and log them."""

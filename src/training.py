@@ -9,10 +9,14 @@ import tensorflow as tf
 from tensorflow import keras
 
 
-def compile_model(model: keras.Model, learning_rate: float) -> None:
+def compile_model(
+    model: keras.Model, learning_rate: float, label_smoothing: float = 0.05
+) -> None:
     model.compile(
         optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
-        loss=keras.losses.SparseCategoricalCrossentropy(),
+        loss=keras.losses.SparseCategoricalCrossentropy(
+            label_smoothing=label_smoothing
+        ),
         metrics=[keras.metrics.SparseCategoricalAccuracy(name="accuracy")],
     )
 
@@ -84,10 +88,11 @@ def fit_stage(
     min_lr: float = 1e-6,
     save_latest: bool = True,
     csv_log_path: Path | None = None,
+    label_smoothing: float = 0.05,
     verbose: int = 2,
 ) -> tuple[dict[str, list[float]], float]:
     """Compile, fit with callbacks and restore the best validation weights."""
-    compile_model(model, learning_rate)
+    compile_model(model, learning_rate, label_smoothing=label_smoothing)
     callbacks, best_path = make_callbacks(
         checkpoint_dir,
         run_name,

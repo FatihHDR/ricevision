@@ -29,15 +29,28 @@ from src.config import (  # noqa: E402
     get_class_names,
 )
 from src.gradcam import GradCAM, overlay_gradcam  # noqa: E402
-from src.models import count_params, load_model, model_path  # noqa: E402
+from src.models import (  # noqa: E402
+    count_params,
+    load_model,
+    model_image_size,
+    model_path,
+)
 from src.preprocess import (  # noqa: E402
     preprocess_pil_image as _src_preprocess_pil_image,
 )
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
-LOW_CONFIDENCE_THRESHOLD = 0.60
+LOW_CONFIDENCE_THRESHOLD = float(
+    os.environ.get("RICEVISION_LOW_CONFIDENCE_THRESHOLD", "0.60")
+)
 SUPPORTED_SELECTIONS = ("mobilenetv2", "resnet50", "ensemble")
+LOW_CONFIDENCE_WARNING = (
+    "Low confidence — the model could not confidently match this photo to one of "
+    "the 38 Bangladeshi rice varieties. The image may be unrelated (not a rice "
+    "grain) or the photo is blurry/poorly lit. Try a sharp, well-lit close-up "
+    "of a single rice grain."
+)
 
 
 class InvalidImageError(ValueError):
@@ -94,10 +107,12 @@ def build_prediction_payload(probabilities: np.ndarray, class_names: list[str]) 
         for i in order[:5]
     ]
     top1 = top5[0]
+    low_confidence = bool(top1["probability"] < LOW_CONFIDENCE_THRESHOLD)
     return {
         "top1": top1,
         "top5": top5,
-        "low_confidence": bool(top1["probability"] < LOW_CONFIDENCE_THRESHOLD),
+        "low_confidence": low_confidence,
+        "warning": LOW_CONFIDENCE_WARNING if low_confidence else None,
     }
 
 
@@ -187,7 +202,9 @@ class ModelRegistry:
                     if model_name == selected_model:
                         raise
                     continue
-                batch = preprocess_pil_image(image, model_name)
+                batch = preprocess_pil_image(
+                    image, model_name, image_size=model_image_size(model)
+                )
                 preprocessed[model_name] = batch
                 probabilities[model_name] = model(batch, training=False).numpy()[0]
 

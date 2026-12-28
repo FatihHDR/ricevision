@@ -39,18 +39,24 @@ def preprocess_tensor(model_name: str, images: tf.Tensor) -> tf.Tensor:
 
 
 def build_augmentation(seed: int = SEED) -> keras.Sequential:
-    """Light on-the-fly augmentation (training only).
+    """Light-to-moderate on-the-fly augmentation (training only).
 
     Applied on the raw [0, 255] RGB image before model preprocessing.
-    Horizontal flip, small rotation, zoom and brightness jitter only; no
-    vertical flip or shear so grain orientation is largely preserved.
+    Horizontal flip, small rotation/zoom/translation and mild brightness and
+    contrast jitter; no vertical flip or shear so grain orientation is largely
+    preserved. Keeping the jitter moderate protects fine-grained colour/texture
+    cues while still reducing overfitting on 350 training images per class.
     """
     return keras.Sequential(
         [
             keras.layers.RandomFlip("horizontal", seed=seed),
-            keras.layers.RandomRotation(0.05, fill_mode="reflect", seed=seed),
+            keras.layers.RandomRotation(0.08, fill_mode="reflect", seed=seed),
             keras.layers.RandomZoom(0.1, fill_mode="reflect", seed=seed),
-            keras.layers.RandomBrightness(0.1, value_range=(0, 255), seed=seed),
+            keras.layers.RandomTranslation(
+                0.08, 0.08, fill_mode="reflect", seed=seed
+            ),
+            keras.layers.RandomBrightness(0.08, value_range=(0, 255), seed=seed),
+            keras.layers.RandomContrast(0.1, seed=seed),
         ],
         name="augmentation",
     )

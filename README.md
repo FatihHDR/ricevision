@@ -4,8 +4,11 @@
 
 A responsive web app that identifies the variety of a rice grain from a photo. It compares two transfer-learning models (**MobileNetV2** and **ResNet50**), offers a softmax-averaged **ensemble**, and explains every prediction with a **Grad-CAM** heatmap.
 
-- **Live demo:** `https://huggingface.co/spaces/<your-username>/ricevision-bd` — replace with your deployed Space URL (see [Live Demo Link](#5-live-demo-link)).
-- **Dataset:** [An Extensive Image Dataset for Classifying Rice Varieties in Bangladesh — Mendeley Data](https://data.mendeley.com/datasets/2fgv99854n/1) (CC BY 4.0, DOI: `10.17632/2fgv99854n.1`). Optional free Hugging Face dataset mirror: `https://huggingface.co/datasets/<your-username>/ricevision-bd-dataset` (create it with `scripts/upload_dataset_hf.py`).
+- **Live demo (frontend):** `https://<your-frontend-url>` — replace with the deployed React frontend URL (see [Live Demo Link](#5-live-demo-link)).
+- **API backend:** `https://ricevision-api.vyg.re` ([health](https://ricevision-api.vyg.re/api/health), [compare](https://ricevision-api.vyg.re/api/compare)).
+- **Frontend repository:** `https://github.com/FatihHDR/ricevision-fe` (React 19 + Vite, glassmorphism UI).
+- **Model weights:** `https://huggingface.co/HaydenHDR/ricevision-bd-models` (MobileNetV2 + ResNet50 + reports).
+- **Dataset:** [An Extensive Image Dataset for Classifying Rice Varieties in Bangladesh — Mendeley Data](https://data.mendeley.com/datasets/2fgv99854n/1) (CC BY 4.0, DOI: `10.17632/2fgv99854n.1`). Free Hugging Face dataset mirror: `https://huggingface.co/datasets/HaydenHDR/ricevision-bd-dataset` (uploaded with `scripts/upload_dataset_hf.py`).
 
 ---
 
@@ -62,7 +65,7 @@ Rice is the staple crop of Bangladesh and many rice varieties look very similar 
 | Side-by-side models | Three clickable model cards on the identify page |
 | Variety info card | Shows the dataset variety name only (no invented facts) |
 | Camera capture | Mobile camera input (`capture="environment"`) |
-| Low-confidence warning | Shown when top-1 probability < 60% |
+| Low-confidence warning | Shown when top-1 probability < `RICEVISION_LOW_CONFIDENCE_THRESHOLD` (default 60%); message explicitly warns that the image may be unrelated / not a rice grain |
 
 ### Repository structure
 
@@ -126,8 +129,8 @@ ricevision-bd/
 ### Local setup
 
 ```bash
-git clone https://github.com/<your-username>/ricevision-bd.git
-cd ricevision-bd
+git clone https://github.com/FatihHDR/ricevision.git
+cd ricevision
 
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -153,6 +156,18 @@ python app/app.py
 ```
 
 The app starts even without trained models; prediction requests return a friendly message until `models/mobilenetv2.keras`, `models/resnet50.keras` and `models/class_names.json` exist.
+
+**Run the React frontend (glassy UI) locally** in a second terminal:
+
+```bash
+git clone https://github.com/FatihHDR/ricevision-fe.git
+cd ricevision-fe
+npm install --include=dev
+npm run dev
+# open http://localhost:5173 (calls the Flask API at http://localhost:5000)
+```
+
+For production the frontend `.env.production` sets `VITE_API_BASE=https://ricevision-api.vyg.re`; `npm run build` outputs the static `dist/` folder. If the API URL changes, update `.env.production` and rebuild.
 
 ### Put the dataset on Hugging Face (recommended for Colab / VS Code Colab)
 
@@ -256,27 +271,35 @@ With 13,299 training images across 38 visually similar classes, training a CNN f
 
 ### Preprocessing and augmentation
 
-- **Input:** RGB, bilinear resize to **160×160** (PRD fallback from 224×224 for Colab memory/time and free CPU deployment; it also makes Grad-CAM fast).
+- **Input:** RGB, bilinear resize to **224×224** (the PRD default; raised from the first 160×160 experiment to preserve fine grain texture for 38-class discrimination). The Flask API reads each model's input shape (`model_image_size`) so 160px legacy checkpoints and 224px retrained checkpoints both work.
 - **Model-specific preprocessing:** `keras.applications.mobilenet_v2.preprocess_input` (scales to [-1, 1]) and `keras.applications.resnet50.preprocess_input` (Caffe-style BGR mean subtraction). The exact same helper (`src/preprocess.py`) is used by training and by the Flask app.
 - **Decoding:** `tf.io.decode_image(..., channels=3)` handles both JPEG and the PNG-in-`.jpg` files; all images are forced to RGB.
-- **Training-only augmentation** (`tf.data` on-the-fly, no augmented files saved): horizontal flip, small rotation (±0.05), zoom (0.1), brightness (0.1). No vertical flip or shear; the EDA sample grid shows grains in varied orientations within each variety, so horizontal flip is safe. Validation/test images are never augmented.
+- **Training-only augmentation** (`tf.data` on-the-fly, no augmented files saved): horizontal flip, small rotation (±0.08), zoom (0.1), translation (0.08), brightness (0.08) and contrast (0.1) jitter. No vertical flip or shear; the EDA sample grid shows grains in varied orientations within each variety, so horizontal flip is safe. Jitter is kept moderate to preserve fine-grained colour/texture cues; validation/test images are never augmented.
 - **Data pipeline:** resized uint8 images are cached once on disk (`data/cache/`) and shared by both models, then shuffled/augmented/prefetched with `tf.data` (`AUTOTUNE`, batch 32).
 
 ### Training recipe (both models)
 
-1. **Stage 1 — frozen backbone + new head:** global average pooling → dropout → dense softmax with 38 outputs. Adam, learning rate `1e-3`, dropout `0.3` (MobileNetV2) / `0.4` (ResNet50), max 10 epochs.
-2. **Stage 2 — fine-tuning:** unfreeze the last `30` layers of MobileNetV2 / `20` layers of ResNet50 (BatchNorm layers stay frozen for stable statistics), recompile with Adam at `1e-5`, max 8 epochs.
-3. **Callbacks:** `ModelCheckpoint` (best `val_accuracy`, saved every epoch to Drive checkpoints when Google Drive is enabled, otherwise local `checkpoints/`; final models are synced to HF Hub/Drive at the end), `EarlyStopping` (patience 3, restores best weights), `ReduceLROnPlateau` (factor 0.3, patience 2, min LR `1e-6`), `CSVLogger`.
+1. **Stage 1 — frozen backbone + new head:** global average pooling → dropout → dense softmax with 38 outputs. Adam, learning rate `3e-3` (tuning showed this beats `1e-3`), label smoothing `0.05`, dropout `0.3` (MobileNetV2) / `0.4` (ResNet50), max 12 epochs.
+2. **Stage 2 — full fine-tune (backbone + BatchNorm):** rebuild the functional model with `training=True` on the backbone so BatchNorm running statistics can adapt from ImageNet to the rice-microscopy domain, copy the stage-1 weights, unfreeze the **entire backbone including BatchNorm** and fine-tune with Adam at `5e-5` for up to 20 epochs.
+3. **Callbacks:** `ModelCheckpoint` (best `val_accuracy`, saved every epoch to Drive checkpoints when Google Drive is enabled, otherwise local `checkpoints/`; final models are synced to HF Hub/Drive at the end), `EarlyStopping` (patience 5, restores best validation weights), `ReduceLROnPlateau` (factor 0.3, patience 2, min LR `1e-6`), `CSVLogger`.
 4. **Hardware / precision:** Colab T4 GPU, mixed precision (`mixed_float16`) with a `float32` output layer for stable softmax, batch size 32, fixed seed 42.
 5. **Reproducibility:** fixed seeds in split and training; pinned versions in `requirements.txt`; split manifest written by notebook 01 (`reports/split_manifest.csv`, gitignored due to size).
+
+### Diagnosis of the first run and anti-overfitting changes
+
+The first run used 160×160 input, a frozen BatchNorm backbone with only the last 30/20 layers unfrozen, head LR `1e-3` and 8 fine-tune epochs. Its history showed both problems: a large train–val gap (train accuracy 63–68% vs validation 38–50%, validation loss much higher than train loss = **overfitting**) while MobileNetV2 fine-tune validation accuracy was still rising at the last epoch (**under-trained / not converged**). Some classes collapsed (e.g. ResNet50 recall 0 for BD49/BD51/BD70). The updated recipe above addresses both sides:
+
+- **More capacity/domain adaptation:** 224×224 input, full backbone fine-tune including BatchNorm, longer fine-tune (20 epochs), higher head LR `3e-3` (already best in the tuning table) and `5e-5` fine-tune LR.
+- **Overfitting control:** label smoothing `0.05`, dropout `0.3/0.4`, moderate on-the-fly augmentation (translation/contrast added), early stopping with patience 5 restoring the best validation checkpoint, and ReduceLROnPlateau. The test set stays untouched until notebook 04; model selection uses validation only.
+- **Monitoring:** notebook 04 plots train/val curves and per-class F1; if the train–val gap widens again, reduce `FT_LR`, increase dropout/label smoothing or freeze the earlier backbone blocks; if both train and val are still improving at the epoch limit, unfreeze longer/increase epochs.
 
 ### Accuracy-improvement experiments
 
 Notebooks 02 and 03 include a compact tuning section (`src/tuning.py`) that runs short trials on a stratified **25% subset of the training split** and records every trial in `reports/experiments.csv` (also shown on the `/compare` page):
 
-- **Learning rate:** 3 values — `3e-4`, `1e-3`, `3e-3` (head training).
+- **Learning rate:** 3 values — `1e-3`, `3e-3`, `1e-2` (head training).
 - **Dropout:** 3 values — `0.2`, `0.3`, `0.4` (head training).
-- **Unfrozen backbone layers:** 2 values — last `10` and last `30` layers (head + short fine-tune).
+- **Fine-tune scope:** 2 values — last `30` layers vs the full backbone (head + short fine-tune, BatchNorm trainable).
 - The best settings are applied to the full-data final training; the tuning subset is never the test set.
 
 ### Ensemble
@@ -371,51 +394,32 @@ The hardest varieties were BD49, Binadhan21, BD51, Binadhan16, BD70 (lowest mean
 
 ## 5. Live Demo Link
 
-**Live demo:** `https://huggingface.co/spaces/<your-username>/ricevision-bd` *(replace after deploying)*
+| Component | Link |
+| --- | --- |
+| **Frontend web app (live demo)** | `https://<your-frontend-url>` — replace with your deployed React frontend URL |
+| **API backend** | <https://ricevision-api.vyg.re> |
+| **API health** | <https://ricevision-api.vyg.re/api/health> |
+| **Frontend source** | <https://github.com/FatihHDR/ricevision-fe> |
+| **Model weights & reports (HF Hub)** | <https://huggingface.co/HaydenHDR/ricevision-bd-models> |
+| **Dataset (HF Dataset mirror)** | <https://huggingface.co/datasets/HaydenHDR/ricevision-bd-dataset> |
 
-### Free hosting with Hugging Face — no paid server needed
+### Deployment architecture
 
-Yes, this project can be hosted **completely free** on Hugging Face:
+- **Frontend:** custom React 19 + Vite app (`glassy-dashboard` / `ricevision-fe`) with a responsive glassmorphism UI, hosted as static files (`dist/`). It calls the API cross-origin; the API sends CORS headers on `/api/*` (`RICEVISION_CORS_ORIGIN`, default `*`).
+- **Backend:** Flask + Keras API on a Linux VPS, run with Gunicorn + systemd and nginx as an API-only reverse proxy (`RICEVISION_API_ONLY=1`), with both MobileNetV2 and ResNet50 models loaded once (~1 GB RAM). The API exposes `/api/health`, `/api/samples`, `/api/predict` (multipart upload or sample) and `/api/compare`. Step-by-step VPS instructions are in [`deploy/DEPLOY_SERVER.md`](deploy/DEPLOY_SERVER.md); templates are in `deploy/ricevision-api.service` and `deploy/nginx-ricevision.conf`.
+- **Weights:** `models/resnet50.keras` is gitignored (167 MB) and stored on Hugging Face Hub; `RICEVISION_HUB_REPO=HaydenHDR/ricevision-bd-models` lets the API download missing weights on startup. The Flask templates in `app/templates/` remain available as a local fallback UI at `http://localhost:5000` when `RICEVISION_API_ONLY` is not set.
 
-- **Hugging Face Spaces (Docker SDK, free “CPU Basic” hardware):** 2 vCPU, 16 GB RAM, 50 GB ephemeral disk, public app, **$0** — CPU inference is more than enough for a single-image Keras model. Free CPU Spaces sleep after inactivity and wake on the next visit (first load/cold start is slower), and there is no free GPU, but **training happens on Colab T4**, not on the Space.
-- **Hugging Face Hub (free public model repository):** store `mobilenetv2.keras`, `resnet50.keras`, `class_names.json` (large files handled with Git LFS automatically). Public repos are free and require no credit card.
-- **Weights download on startup:** the app reads `RICEVISION_HUB_REPO` and downloads any missing model files from the Hub once (`src/hub.py`), then loads both models once at startup and reuses them for every request.
-
-**Deploy with the included script** (after `pip install huggingface-hub` and `hf auth login`, or `export HF_TOKEN=...`):
-
-```bash
-python scripts/deploy_hf.py \
-  --models-repo <your-username>/ricevision-bd-models \
-  --space-repo <your-username>/ricevision-bd
-```
-
-The script verifies that both required models (MobileNetV2 + ResNet50) exist locally or on the Hub model repo before deploying. It:
-1. uploads `models/*.keras` (both models) and `class_names.json` to the public model repo,
-2. creates/updates a Docker Space with `app_port: 7860`,
-3. sets the Space variable `RICEVISION_HUB_REPO=<models-repo>`,
-4. uploads the Flask app, `src/`, `reports/`, `Dockerfile`, `requirements-app.txt` and README (with Space frontmatter).
-
-Use `--dry-run` first to validate the staging folder without uploading. The model repo can be the same `hf_models_repo` your notebooks synced to; if you trained via VS Code Colab and pulled artifacts with `scripts/pull_hf_artifacts.py`, the script will re-upload the latest weights/reports and configure the Space automatically.
-
-**Manual alternative:** create a Docker Space in the Hugging Face UI, copy the Space's git remote, upload the repo contents plus the Space README frontmatter (`sdk: docker`, `app_port: 7860`), and set the variable `RICEVISION_HUB_REPO` in Space Settings. To build locally:
-
-```bash
-docker build -t ricevision-bd .
-docker run --rm -p 7860:7860 -e RICEVISION_HUB_REPO=<your-username>/ricevision-bd-models ricevision-bd
-# open http://localhost:7860
-```
-
-If `RICEVISION_HUB_REPO` is not set, the app simply uses local `models/` files (useful offline).
-
-**Limitations of the free deployment:** CPU-only inference (MobileNetV2 is the default; ResNet50 and ensemble are slower), cold starts after the Space sleeps, and an ephemeral container filesystem (weights are re-downloaded on restart). The app handles missing models and bad inputs with friendly errors instead of crashing. Gradio/Streamlit on Spaces was the PRD's “fast” option; this project uses the recommended Flask + HTML/CSS/JS frontend deployed with Docker.
+> **Note (2026):** Hugging Face requires a PRO subscription to create new Docker/Gradio Spaces on the free `cpu-basic` tier (Static Spaces remain free). The `scripts/deploy_hf.py` helper is kept for accounts with PRO, but the live deployment uses the VPS API + static React frontend described above.
 
 ### Screenshots
 
 ![RiceVision BD identify page — desktop](docs/screenshots/identify-desktop.png)
 
-![RiceVision BD identify page — mobile](docs/screenshots/identify-mobile.png)
+![RiceVision BD prediction result with top-5 probabilities and Grad-CAM](docs/screenshots/identify-result.png)
 
-> After running the trained models, capture additional screenshots of a prediction result and the `/compare` page and add them to `docs/screenshots/`.
+![RiceVision BD model comparison page](docs/screenshots/compare-desktop.png)
+
+![RiceVision BD identify page — mobile](docs/screenshots/identify-mobile.png)
 
 ---
 
