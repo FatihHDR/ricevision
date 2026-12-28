@@ -9,14 +9,52 @@ import tensorflow as tf
 from tensorflow import keras
 
 
+class SmoothedSparseCategoricalCrossentropy(keras.losses.Loss):
+    """Sparse categorical cross-entropy with Keras-3 compatible label smoothing.
+
+    ``keras.losses.SparseCategoricalCrossentropy`` does not expose a
+    ``label_smoothing`` argument in Keras 3, so smoothing is applied to the
+    one-hot target inside the loss. Accepts integer labels with shape
+    ``(batch,)`` or ``(batch, 1)``.
+    """
+
+    def __init__(
+        self,
+        label_smoothing: float = 0.0,
+        name: str = "smoothed_sparse_categorical_crossentropy",
+    ):
+        super().__init__(name=name)
+        self.label_smoothing = float(label_smoothing)
+
+    def call(self, y_true, y_pred):
+        y_true = tf.cast(tf.reshape(y_true, (-1,)), tf.int32)
+        y_pred = tf.cast(y_pred, tf.float32)
+        num_classes = tf.shape(y_pred)[-1]
+        target = tf.one_hot(y_true, depth=num_classes)
+        if self.label_smoothing > 0.0:
+            target = target * (1.0 - self.label_smoothing) + self.label_smoothing / tf.cast(
+                num_classes, tf.float32
+            )
+        y_pred = tf.clip_by_value(y_pred, 1e-7, 1.0)
+        return -tf.reduce_sum(target * tf.math.log(y_pred), axis=-1)
+
+    def get_config(self):
+        config = super().get_config()
+        config["label_smoothing"] = self.label_smoothing
+        return config
+
+
 def compile_model(
     model: keras.Model, learning_rate: float, label_smoothing: float = 0.05
 ) -> None:
+    loss = (
+        SmoothedSparseCategoricalCrossentropy(label_smoothing=label_smoothing)
+        if label_smoothing > 0.0
+        else keras.losses.SparseCategoricalCrossentropy()
+    )
     model.compile(
         optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
-        loss=keras.losses.SparseCategoricalCrossentropy(
-            label_smoothing=label_smoothing
-        ),
+        loss=loss,
         metrics=[keras.metrics.SparseCategoricalAccuracy(name="accuracy")],
     )
 
